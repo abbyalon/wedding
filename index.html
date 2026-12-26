@@ -726,7 +726,7 @@ body.owner .owner-only:not([hidden]){display:block!important}
           <label class="check"><input type="checkbox" id="rem"> <span id="remtxt"></span></label>
           <div id="remf" hidden style="margin-top:14px;display:grid;gap:14px">
             <div><label for="ph">WhatsApp number <span class="hint">with country code</span></label><input type="tel" id="ph" autocomplete="tel" inputmode="tel" placeholder="e.g. +91 98765 43210"></div>
-            <div><label for="em">Email <span class="hint">best for reminders</span></label><input type="email" id="em" autocomplete="email"></div>
+            <div><label for="em">Email <span class="hint">for your confirmation and reminders</span></label><input type="email" id="em" autocomplete="email"></div>
             <div class="warn" id="remwarn" hidden></div>
           </div>
         </div>
@@ -1049,7 +1049,7 @@ let mealsTouched = false;
 function att() { return form.querySelector('input[name=att]:checked').value }
 function syncYes() {
   $('#yes').hidden = att() !== 'yes';
-  $('#remtxt').textContent = att() === 'yes' ? "Yes, send me reminders: the wedding, when to book train tickets, the YouTube link and the photos" : 'Yes, send me the YouTube link and the wedding photos';
+  $('#remtxt').textContent = att() === 'yes' ? "Yes, send me a confirmation and reminders: the wedding, when to book train tickets, the YouTube link and the photos" : 'Yes, send me the YouTube link and the wedding photos';
   $('#remf').style.display = $('#rem').checked ? 'grid' : 'none'; $('#remf').hidden = !$('#rem').checked;
 }
 function mealCheck() {
