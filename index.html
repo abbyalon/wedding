@@ -680,9 +680,9 @@ body.owner .owner-only:not([hidden]){display:block!important}
       <h2 style="margin-bottom:16px">Will you join us?</h2>
       <blockquote class="verse" style="font-size:clamp(22px,2.4vw,28px);margin-bottom:20px">“How good and pleasant it is when God’s people live together in unity!”<cite>Psalm 133:1 (NIV)</cite></blockquote>
       <p class="lead">Please reply by <b class="nowrap" data-x="rsvpby">25 March 2027</b>, so we can plan the food and seating.</p>
-      <p>Fill this in and tap <b>Send my reply</b>. Your reply goes straight to us on WhatsApp. Nothing you type is stored on this page.</p>
-      <p>Can't make it? Please tell us anyway, and we'll send you the livestream link.</p>
-      <p class="small">If you tick reminders, we'll use your number or email only for wedding updates, and delete it after the wedding.</p>
+      <p>Fill this in and tap <b>Send my reply</b>. Your reply is saved straight to our private guest list.</p>
+      <p>Can't make it? Please tell us anyway, and tick reminders if you'd like the YouTube link.</p>
+      <p class="small">Only we can see the list. We use it to plan food, seating and travel, and we use your number or email only for the reminders you ask for. We'll delete both after sharing the wedding photos. To change or remove your reply, just message us.</p>
     </div>
     <div class="panel">
       <form id="form" novalidate>
@@ -723,16 +723,23 @@ body.owner .owner-only:not([hidden]){display:block!important}
         </div>
         <div class="f"><label for="msg">A message for us <span class="hint">(optional)</span></label><textarea id="msg" rows="3"></textarea></div>
         <div class="f">
-          <label class="check"><input type="checkbox" id="rem"> <span id="remtxt">Send me a reminder and the livestream link on WhatsApp</span></label>
-          <label for="em" style="margin-top:12px">Prefer email? <span class="hint">(optional, only for reminders)</span></label><input type="email" id="em" autocomplete="email">
+          <label class="check"><input type="checkbox" id="rem"> <span id="remtxt"></span></label>
+          <div id="remf" hidden style="margin-top:14px;display:grid;gap:14px">
+            <div><label for="ph">WhatsApp number <span class="hint">with country code</span></label><input type="tel" id="ph" autocomplete="tel" inputmode="tel" placeholder="e.g. +91 98765 43210"></div>
+            <div><label for="em">Email <span class="hint">best for reminders</span></label><input type="email" id="em" autocomplete="email"></div>
+            <div class="warn" id="remwarn" hidden></div>
+          </div>
         </div>
-        <div class="btns"><button class="btn" type="submit">Send my reply</button></div>
+        <input type="text" id="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+        <div class="btns"><button class="btn" type="submit" id="send">Send my reply</button></div>
       </form>
       <div class="out" id="out" hidden style="margin-top:20px">
-        <b>Your reply is ready</b>
+        <b id="outh" tabindex="-1">Your reply is ready</b>
+        <p id="outp" style="margin:8px 0 0"></p>
         <pre id="outtext"></pre>
         <div class="btns">
           <a class="btn" id="wa" href="#rsvp" target="_blank" rel="noopener">Send on WhatsApp</a>
+          <button class="btn ghost" type="button" id="again" hidden>Try again</button>
           <button class="btn ghost" type="button" id="copy">Copy text</button>
           <button class="btn ghost" type="button" id="edit">Change reply</button>
         </div>
@@ -1042,7 +1049,8 @@ let mealsTouched = false;
 function att() { return form.querySelector('input[name=att]:checked').value }
 function syncYes() {
   $('#yes').hidden = att() !== 'yes';
-  $('#remtxt').textContent = att() === 'yes' ? tr('Send me a reminder and the livestream link on WhatsApp') : tr('Send me the livestream link on WhatsApp');
+  $('#remtxt').textContent = att() === 'yes' ? "Yes, send me reminders: the wedding, when to book train tickets, the YouTube link and the photos" : 'Yes, send me the YouTube link and the wedding photos';
+  $('#remf').style.display = $('#rem').checked ? 'grid' : 'none'; $('#remf').hidden = !$('#rem').checked;
 }
 function mealCheck() {
   const ppl = Math.max(1, num('grp')) + num('drv');
@@ -1052,8 +1060,8 @@ function mealCheck() {
   el.textContent = total === ppl ? tr(`Meals for all ${ppl} ${ppl === 1 ? 'person' : 'people'}.`) : tr(`Meals add up to ${total}, but ${ppl} ${ppl === 1 ? 'person is' : 'people are'} coming. Please check.`);
   el.className = total === ppl ? 'small' : 'warn';
 }
-form.addEventListener('change', e => { if (e.target.name === 'att') syncYes(); if (['m-nv', 'm-v', 'm-vg'].includes(e.target.id)) mealsTouched = true; mealCheck() });
-form.addEventListener('input', e => { if (['m-nv', 'm-v', 'm-vg'].includes(e.target.id)) mealsTouched = true; if (e.target.id === 'nm') $('#nmwarn').hidden = true; mealCheck() });
+form.addEventListener('change', e => { if (e.target.name === 'att' || e.target.id === 'rem') syncYes(); if (['m-nv', 'm-v', 'm-vg'].includes(e.target.id)) mealsTouched = true; mealCheck() });
+form.addEventListener('input', e => { if (['m-nv', 'm-v', 'm-vg'].includes(e.target.id)) mealsTouched = true; if (e.target.id === 'nm') $('#nmwarn').hidden = true; if (['ph', 'em'].includes(e.target.id)) $('#remwarn').hidden = true; mealCheck() });
 $$('[data-step]').forEach(b => b.addEventListener('click', () => { const i = $('#' + b.dataset.step); const v = (parseInt(i.value, 10) || 0) + (+b.dataset.d); i.value = Math.min(+i.max || 99, Math.max(+i.min || 0, v)); mealCheck() }));
 function buildText() {
   const L = [`RSVP: ${cp()}, ${dfmt(at(C.ceremonyTime), { day: 'numeric', month: 'short', year: 'numeric' })}`, `Name: ${$('#nm').value.trim()}`];
@@ -1067,20 +1075,51 @@ function buildText() {
     if ($('#from').value.trim()) L.push(`Travelling from: ${$('#from').value.trim()}`);
     if ($('#help').checked) L.push('Would like help with: hotel or airport taxi');
   } else L.push('Attending: No, will watch online');
-  L.push(`Reminders: ${$('#rem').checked ? 'Yes, on WhatsApp' : 'No'}`);
-  if ($('#em').value.trim()) L.push(`Email for reminders: ${$('#em').value.trim()}`);
+  L.push(`Reminders: ${$('#rem').checked ? 'Yes' : 'No'}`);
+  if ($('#rem').checked && $('#ph').value.trim()) L.push(`WhatsApp number: ${$('#ph').value.trim()}`);
+  if ($('#rem').checked && $('#em').value.trim()) L.push(`Email: ${$('#em').value.trim()}`);
   if ($('#msg').value.trim()) L.push(`Message: ${$('#msg').value.trim()}`);
   return L.join('\n');
 }
-form.addEventListener('submit', e => {
-  e.preventDefault();
-  if (!$('#nm').value.trim()) { $('#nmwarn').hidden = false; $('#nm').focus(); return }
+// replies are saved in the couple's own Google Sheet
+const SHEET = 'https://script.google.com/macros/s/AKfycbwjuiOP7keL0UeGp9DF5-1lVch8W6OrQzsEeO26AtJPLlVRMGykqcOCudrwTuoFqnwbgA/exec';
+const replyId = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const val = id => $('#' + id).value.trim();
+function reply() {
+  return { id: replyId, website: val('website'), name: val('nm'), coming: att(), parts: form.querySelector('input[name=parts]:checked').value, people: Math.max(1, num('grp')), names: val('who'), drivers: num('drv'),
+    nonveg: num('m-nv'), veg: num('m-v'), vegan: num('m-vg'), food: val('food'), from: val('from'), help: $('#help').checked, reminders: $('#rem').checked, phone: $('#rem').checked ? val('ph') : '', email: $('#rem').checked ? val('em') : '', message: val('msg') };
+}
+async function save() {
+  if (!SHEET.startsWith('https')) return false;
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 25000);
+  try { const x = await fetch(SHEET, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(reply()), signal: stop.signal }); return (await x.json()).ok === true }
+  catch (e) { return false } finally { clearTimeout(t) }
+}
+function remOk() {
+  if (!$('#rem').checked) return true;
+  const ph = val('ph'), em = val('em'), w = $('#remwarn');
+  const bad = !ph && !em ? ['ph', 'Please add your WhatsApp number or email, so we can reach you.'] : ph && (!/^(\+|00)/.test(ph) || ph.replace(/\D/g, '').length < 9) ? ['ph', 'Please start with your country code, for example +91 or +353.'] : em && !/^\S+@\S+\.\S+$/.test(em) ? ['em', 'Please check your email address.'] : null;
+  if (!bad) return true;
+  w.textContent = bad[1]; w.hidden = false; $('#' + bad[0]).focus(); return false;
+}
+async function send() {
+  if (!val('nm')) { $('#nmwarn').hidden = false; $('#nm').focus(); return }
+  if (!remOk()) return;
+  const b = $('#send'), g = $('#again'); if (b.disabled) return;
+  b.disabled = g.disabled = true; b.textContent = g.textContent = 'Sending…';
+  const saved = await save();
+  b.disabled = g.disabled = false; b.textContent = 'Send my reply'; g.textContent = 'Try again';
   const t = buildText(); $('#outtext').textContent = t;
-  const wa = String(C.whatsapp || '').replace(/\D/g, '');
-  const a = $('#wa');
-  if (wa.length >= 8) { a.href = `https://wa.me/${wa}?text=${enc(t)}`; a.hidden = false; $('#nowa').hidden = true } else { a.hidden = true; $('#nowa').hidden = false }
-  form.hidden = true; $('#out').hidden = false; $('#copied').hidden = true; $('#out').scrollIntoView({ block: 'nearest' });
-});
+  $('#outh').textContent = saved ? `Thank you, ${val('nm')}!` : "Your reply isn't saved yet";
+  $('#outp').textContent = saved ? (att() === 'yes' ? "Your reply is saved. We can't wait to see you!" : "Your reply is saved. We'll miss you, and we hope you'll watch with us online.") : 'Please try again, or send it to us on WhatsApp instead.';
+  g.hidden = saved;
+  const wa = String(C.whatsapp || '').replace(/\D/g, ''), a = $('#wa');
+  a.textContent = saved ? 'Also send on WhatsApp' : 'Send on WhatsApp'; a.className = saved ? 'btn ghost' : 'btn';
+  if (wa.length >= 8) { a.href = `https://wa.me/${wa}?text=${enc(t)}`; a.hidden = false; $('#nowa').hidden = true } else { a.hidden = true; $('#nowa').hidden = saved }
+  form.hidden = true; $('#out').hidden = false; $('#copied').hidden = true; $('#out').scrollIntoView({ block: 'center' }); $('#outh').focus({ preventScroll: true });
+}
+form.addEventListener('submit', e => { e.preventDefault(); send() });
+$('#again').addEventListener('click', send);
 $('#edit').addEventListener('click', () => { form.hidden = false; $('#out').hidden = true });
 async function copy(text, done) { try { await navigator.clipboard.writeText(text); done && (done.hidden = false) } catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); try { document.execCommand('copy'); done && (done.hidden = false) } catch (_) { } ta.remove() } }
 $('#copy').addEventListener('click', () => copy($('#outtext').textContent, $('#copied')));
@@ -1156,7 +1195,7 @@ $('#save').addEventListener('click', async () => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) $('#cancel').click() });
 
 // state across live reloads
-const formIds = ['nm', 'grp', 'who', 'drv', 'm-nv', 'm-v', 'm-vg', 'food', 'from', 'msg', 'em'];
+const formIds = ['nm', 'grp', 'who', 'drv', 'm-nv', 'm-v', 'm-vg', 'food', 'from', 'msg', 'em', 'ph'];
 function snap() { const o = { att: att(), rem: $('#rem').checked, help: $('#help').checked, touched: mealsTouched }; formIds.forEach(i => o[i] = $('#' + i).value); return { rsvp: o } }
 function start(data) {
   const o = data && data.rsvp;
